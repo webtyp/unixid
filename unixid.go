@@ -27,6 +27,7 @@ const ErrReplicaZero idError = "unixid: replica 0 is reserved for servers"
 type UnixID struct {
 	mu     sync.Mutex
 	last   int64
+	offset int64 // added to the machine's clock: how far the server's clock is ahead of it (D25)
 	suffix string
 }
 
@@ -56,11 +57,30 @@ func (id *UnixID) NewID() string {
 	id.mu.Lock()
 	defer id.mu.Unlock()
 
-	current := now()
+	current := now() + id.offset
 	if current <= id.last {
 		current = id.last + 1
 	}
 	id.last = current
 
 	return Convert(current).String() + id.suffix
+}
+
+// Correct sets how far the server's clock is ahead of this machine's, in nanoseconds (negative when behind). Every
+// id minted after it is the machine's clock plus offset. Whoever talks to the server measures it (dbsync, on every
+// sync).
+func (id *UnixID) Correct(offset int64) {
+	id.mu.Lock()
+	defer id.mu.Unlock()
+	id.offset = offset
+}
+
+// Observe records an instant this device has seen, such as the server's clock: every id minted after it is greater,
+// even when the machine's clock is behind (a hybrid clock).
+func (id *UnixID) Observe(instant int64) {
+	id.mu.Lock()
+	defer id.mu.Unlock()
+	if instant > id.last {
+		id.last = instant
+	}
 }

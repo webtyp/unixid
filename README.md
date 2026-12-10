@@ -186,6 +186,10 @@ func main() {
 }
 ```
 
+## Server time
+
+`Correct(offset)` shifts minted ids to the server's clock, and `Observe(instant)` ensures no id is minted before a server instant already seen.
+
 ## [Contributing](https://github.com/webtyp/cdvelop/blob/main/CONTRIBUTING.md)
 ---
 ## [License](LICENSE)
